@@ -46,6 +46,10 @@ try {
   Confere 'sem erros no script injetado' ($null -ne $estado.erros -and $estado.erros.Count -eq 0)
   Confere 'estilo aplicado' $estado.estilo
   Confere 'busca mostra vídeos' ($estado.cartoes -gt 0)
+  if (-not ($estado.cartoes -gt 0)) {
+    # o que o YouTube entregou no lugar (consentimento de cookies, "não sou um robô", layout novo...)
+    Write-Host ("        página: " + (Rodar "JSON.stringify({url: location.href, titulo: document.title, texto: (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 300)})"))
+  }
 
   $antes = Rodar 'location.href'
   Rodar "location.href = 'file:///C:/Windows/win.ini'; 'foi'" | Out-Null; Start-Sleep 2
