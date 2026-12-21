@@ -34,8 +34,14 @@ try {
   Start-Sleep 8
   Confere 'abre com ajustes inválidos' (-not $app.HasExited)
   Set-Content -Encoding utf8 (Join-Path $dep 'ir.txt') 'https://www.youtube.com/results?search_query=jazz'
-  Start-Sleep 10
-  $estado = Rodar "JSON.stringify({tela: !!window.__tela, erros: window.__telaErros || null, cinema: typeof window.telaCinema, estilo: !!document.getElementById('tela-estilo'), cartoes: document.querySelectorAll('ytd-video-renderer, yt-lockup-view-model').length})" | ConvertFrom-Json | ConvertFrom-Json
+  # espera a busca ter vídeos (até 30 s): no runner do CI o YouTube às vezes demora mais que na sua máquina
+  $js = "JSON.stringify({tela: !!window.__tela, erros: window.__telaErros || null, cinema: typeof window.telaCinema, estilo: !!document.getElementById('tela-estilo'), cartoes: document.querySelectorAll('ytd-video-renderer, yt-lockup-view-model').length})"
+  $estado = $null
+  for ($i = 0; $i -lt 15 -and -not ($estado -and $estado.cartoes -gt 0); $i++) {
+    Start-Sleep 2
+    $r = Rodar $js
+    if ($r -match '^"') { $estado = $r | ConvertFrom-Json | ConvertFrom-Json }
+  }
   Confere 'tela.js carregou' ($estado.tela -and $estado.cinema -eq 'function')
   Confere 'sem erros no script injetado' ($null -ne $estado.erros -and $estado.erros.Count -eq 0)
   Confere 'estilo aplicado' $estado.estilo
