@@ -134,16 +134,20 @@ Windows (`windows/`):
 
 - `Brisa/MainWindow.xaml` e `MainWindow.xaml.cs`: a janela, a barra de cima, o menu de ajustes e uma página por aba.
 - `Brisa/Textos.cs`: os textos do app em português, inglês e espanhol.
-- `Brisa/Ajustes.cs`: os ajustes, salvos em `%LOCALAPPDATA%\Brisa\ajustes.json`.
+- `Brisa/Ajustes.cs`: os ajustes, salvos em `%LOCALAPPDATA%\Brisa\ajustes.json`. Valores inválidos no arquivo voltam ao padrão.
+- `Brisa/Registro.cs`: erros vão pra `%LOCALAPPDATA%\Brisa\erros.log` (só o tipo e a mensagem do erro, nada da conta).
 - `icone-windows.svg`: o ícone do Windows, um play levado por linhas de brisa. O `.ico` fica em `Brisa/icone.ico`.
 - `montar.ps1`: monta o `Brisa.exe` em `windows\dist\Brisa`.
+- `testar.ps1`: teste de fumaça. Abre o app com uma pasta de dados vazia (sem tocar no seu login) e confere que o estilo e as regras carregam sem erro, que a página não abre `file:` nem protocolos de outros apps, que pedidos de permissão são negados e que um `ajustes.json` inválido não impede o app de abrir.
+
+No Windows, a página só navega por `https` dentro do YouTube e do login do Google. Qualquer outro site abre no navegador padrão, protocolos de outros apps (`ms-settings:`, `zoommtg:`...) são barrados, câmera, microfone, localização e notificações são negados, e o app só aceita mensagens vindas do `youtube.com`.
 
 O YouTube muda o site de tempos em tempos. Quando algo quebrar, quase sempre o conserto é no `estilo.css` ou no `tela.js`, e vale para os dois sistemas.
 
 Pra testar sem mexer na tela:
 
 - Mac: `open --env YT_DEPURAR=<pasta> /Applications/Brisa.app`
-- Windows: `$env:BRISA_DEPURAR="<pasta>"; .\windows\dist\Brisa\Brisa.exe`
+- Windows: só na montagem Debug (`dotnet build windows\Brisa -c Debug`), com `$env:BRISA_DEPURAR="<pasta>"`. Na versão final esse modo não existe, porque ele roda qualquer JS na sua sessão logada. `$env:BRISA_PASTA="<pasta>"` usa outra pasta de dados, sem tocar no seu login.
 
 Nessa pasta, um `comando.js` roda na página e a resposta vai pra `resultado.txt`, um arquivo vazio `foto` vira `foto.png` da página, e `ir.txt` abre o endereço escrito nele. No Windows, `aba.txt` troca de aba.
 
