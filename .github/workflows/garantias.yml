@@ -1,0 +1,84 @@
+# Garantias do Brisa: o que precisa continuar valendo a cada mudança.
+# Roda em push na main e na windows, em pull request e toda segunda (o YouTube muda o site sem avisar).
+name: Garantias
+
+on:
+  push:
+    branches: [main, windows]
+  pull_request:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: garantias-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  segredos:
+    name: Sem segredos no histórico
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # o histórico inteiro: um segredo apagado depois continua público nos commits antigos
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  js:
+    name: JS da página válido
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # tela.js é compartilhado entre Mac e Windows: um erro de sintaxe quebra os dois
+      - run: |
+          for f in web/*.js; do node --check "$f" && echo "ok $f"; done
+
+  windows:
+    name: Windows - build, dependências e teste de fumaça
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build sem avisos
+        run: dotnet build windows/Brisa/Brisa.csproj -c Release -warnaserror
+
+      - name: Sem pacotes vulneráveis
+        shell: pwsh
+        run: |
+          $saida = dotnet list windows/Brisa/Brisa.csproj package --vulnerable --include-transitive 2>&1 | Out-String
+          Write-Host $saida
+          if ($saida -match 'has the following vulnerable packages') { Write-Error 'Pacote com vulnerabilidade conhecida'; exit 1 }
+
+      - name: Teste de fumaça (YouTube de verdade, versão final sem depuração)
+        shell: powershell   # o testar.ps1 roda no Windows PowerShell 5.1, como na máquina de quem usa
+        run: .\windows\testar.ps1 -VersaoFinal
+
+      - name: Log de erros do app, se houver
+        if: failure()
+        shell: pwsh
+        run: Get-ChildItem $env:TEMP -Recurse -Filter erros.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_ }
+
+  mac:
+    name: Mac - o app original continua montando
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # gera o .zip em dist/ sem instalar: prova que as mudanças do fork não quebram o app de Mac
+      - run: ./montar.sh --pacote
