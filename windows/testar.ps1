@@ -1,0 +1,57 @@
+﻿# Teste de fumaça do Brisa para Windows: monta em Debug, abre o app com uma pasta de dados vazia
+# (sem tocar no seu login) e confere, numa página pública do YouTube:
+#   - o estilo e as regras (tela.js) carregaram sem erro
+#   - a página só navega por http(s): file: e ms-settings: são barrados
+#   - pedidos de permissão (localização) são negados
+#   - um ajustes.json com valores inválidos não impede o app de abrir
+# Uso: .\windows\testar.ps1     (sai com código 1 se algum item falhar)
+$ErrorActionPreference = 'Stop'
+$aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
+dotnet build (Join-Path $aqui 'Brisa\Brisa.csproj') -c Debug -v q --nologo | Out-Null
+if ($LASTEXITCODE -ne 0) { Write-Host 'Falhou ao montar'; exit 1 }
+
+$base = Join-Path ([IO.Path]::GetTempPath()) ("brisa-teste-" + [guid]::NewGuid().ToString('N'))
+$dados = Join-Path $base 'dados'; $dep = Join-Path $base 'depurar'
+New-Item -ItemType Directory -Force $dados, $dep | Out-Null
+# ajustes com valores fora da faixa: o app tem que abrir mesmo assim
+'{ "Zoom": 0, "Idioma": "xx", "Janela": [1, 2] }' | Set-Content -Encoding utf8 (Join-Path $dados 'ajustes.json')
+
+$env:BRISA_PASTA = $dados; $env:BRISA_DEPURAR = $dep
+$exe = Join-Path $aqui 'Brisa\bin\Debug\net10.0-windows\Brisa.exe'
+$app = Start-Process $exe -PassThru
+$falhas = 0
+function Confere($nome, $ok) { if ($ok) { Write-Host "  ok    $nome" } else { Write-Host "  FALHA $nome"; $script:falhas++ } }
+function Rodar($js, $espera = 3) {
+  $r = Join-Path $dep 'resultado.txt'; Remove-Item $r -ErrorAction SilentlyContinue
+  Set-Content -Encoding utf8 (Join-Path $dep 'comando.js') $js
+  for ($i = 0; $i -lt $espera * 4 -and -not (Test-Path $r); $i++) { Start-Sleep -Milliseconds 250 }
+  if (Test-Path $r) { (Get-Content -Raw $r).Trim() } else { '' }
+}
+try {
+  Start-Sleep 8
+  Confere 'abre com ajustes inválidos' (-not $app.HasExited)
+  Set-Content -Encoding utf8 (Join-Path $dep 'ir.txt') 'https://www.youtube.com/results?search_query=jazz'
+  Start-Sleep 10
+  $estado = Rodar "JSON.stringify({tela: !!window.__tela, erros: window.__telaErros || null, cinema: typeof window.telaCinema, estilo: !!document.getElementById('tela-estilo'), cartoes: document.querySelectorAll('ytd-video-renderer, yt-lockup-view-model').length})" | ConvertFrom-Json | ConvertFrom-Json
+  Confere 'tela.js carregou' ($estado.tela -and $estado.cinema -eq 'function')
+  Confere 'sem erros no script injetado' ($null -ne $estado.erros -and $estado.erros.Count -eq 0)
+  Confere 'estilo aplicado' $estado.estilo
+  Confere 'busca mostra vídeos' ($estado.cartoes -gt 0)
+
+  $antes = Rodar 'location.href'
+  Rodar "location.href = 'file:///C:/Windows/win.ini'; 'foi'" | Out-Null; Start-Sleep 2
+  Confere 'file: barrado' ((Rodar 'location.href') -eq $antes)
+  Rodar "location.href = 'ms-settings:display'; 'foi'" | Out-Null; Start-Sleep 2
+  Confere 'ms-settings: barrado' ((Rodar 'location.href') -eq $antes)
+
+  # o ExecuteScript não espera Promise: pede a localização, guarda a resposta e lê depois
+  Rodar "navigator.geolocation.getCurrentPosition(() => window.__geo = 'permitido', e => window.__geo = 'negado:' + e.code); 'pediu'" | Out-Null
+  Start-Sleep 3
+  $geo = Rodar 'window.__geo || "sem resposta"'
+  Confere "localização negada ($geo)" ($geo -eq '"negado:1"')
+} finally {
+  if (-not $app.HasExited) { Stop-Process -Id $app.Id }
+  Start-Sleep 2
+  Remove-Item -Recurse -Force $base -ErrorAction SilentlyContinue
+}
+if ($falhas) { Write-Host "$falhas falha(s)"; exit 1 } else { Write-Host 'Tudo certo' }

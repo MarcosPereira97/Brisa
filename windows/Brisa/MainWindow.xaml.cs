@@ -36,9 +36,11 @@ public partial class MainWindow : Window
         new("Música", ABA_MUSICA),
     };
 
-    // hosts que abrem dentro do app; o resto vai pro navegador padrão
-    static readonly string[] DENTRO = { "youtube.com", "google.com", "google.com.br", "gstatic.com", "googleusercontent.com",
-        "youtube-nocookie.com", "ytimg.com", "googlevideo.com", "gg.google.com" };
+    // Sites que abrem como página dentro do app (navegação da página inteira); o resto vai pro navegador padrão.
+    // Só o YouTube e o login do Google: imagens, vídeos e scripts (ytimg, googlevideo, gstatic...) carregam
+    // normalmente, porque não passam por aqui. googleusercontent.com fica de fora: hospeda conteúdo de terceiros,
+    // que não deve abrir com cara de app.
+    static readonly string[] DENTRO = { "youtube.com", "google.com", "google.com.br" };
     static bool HostDeDentro(string? host)
     {
         if (string.IsNullOrEmpty(host)) return false;
@@ -51,7 +53,8 @@ public partial class MainWindow : Window
     static void AbrirForaDoApp(Uri u)
     {
         if (u.Scheme is not ("http" or "https" or "mailto")) return;
-        try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); } catch { }
+        try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
+        catch (Exception ex) { Registro.Erro("abrir fora do app", ex); }
     }
 
     readonly Ajustes aj = Ajustes.Atual;
@@ -159,6 +162,10 @@ public partial class MainWindow : Window
         await PorScript(v);
 
         c.NavigationStarting += (_, e) => DecidirNavegacao(v, e);
+        // protocolos de outros apps (ms-settings:, zoommtg:...) nunca abrem a partir de uma página
+        c.LaunchingExternalUriScheme += (_, e) => e.Cancel = true;
+        // câmera, microfone, localização, notificações...: o YouTube não precisa de nada disso aqui
+        c.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
         c.NewWindowRequested += (_, e) =>
         {
             e.Handled = true;
@@ -167,7 +174,7 @@ public partial class MainWindow : Window
                 if (HostDeDentro(u.Host)) v.CoreWebView2.Navigate(u.AbsoluteUri); else AbrirForaDoApp(u);
             }
         };
-        c.WebMessageReceived += (_, e) => Recebeu(v, e.WebMessageAsJson);
+        c.WebMessageReceived += (_, e) => { if (DoYouTube(e.Source)) Recebeu(v, e.WebMessageAsJson); };
         c.HistoryChanged += (_, _) => { if (v == web) AtualizarBotoes(); };
         c.SourceChanged += (_, _) => { if (v == web) AtualizarBotoes(); };
         c.NavigationCompleted += (_, _) => AvisarColunas(true, v);
@@ -180,8 +187,10 @@ public partial class MainWindow : Window
 
     void DecidirNavegacao(WebView2 v, CoreWebView2NavigationStartingEventArgs e)
     {
-        if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var u)) return;
+        if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var u)) { e.Cancel = true; return; }
         if (u.Scheme is "about" or "blob" or "data") return;
+        // file:, ms-settings:, javascript: e outros: a página principal só navega por http(s)
+        if (u.Scheme is not ("http" or "https")) { e.Cancel = true; return; }
         // link de fora que passa pelo /redirect do YouTube: abre o destino direto no navegador
         if (HostDeDentro(u.Host) && u.AbsolutePath == "/redirect")
         {
@@ -198,7 +207,7 @@ public partial class MainWindow : Window
             v.CoreWebView2.Navigate(SITE + (valido ? "/watch?v=" + id : ABA_INICIAL));
             return;
         }
-        if (!HostDeDentro(u.Host) && u.Scheme is "http" or "https") { AbrirForaDoApp(u); e.Cancel = true; }
+        if (!HostDeDentro(u.Host)) { AbrirForaDoApp(u); e.Cancel = true; }
     }
 
     async Task IrParaAba(string caminho)
@@ -276,12 +285,15 @@ public partial class MainWindow : Window
     }
 
     // ---------- avisos da página ----------
+    // só o youtube.com fala com o app (o tela.js só roda lá); outras páginas, mesmo as de dentro, são ignoradas
+    static bool DoYouTube(string? origem) =>
+        Uri.TryCreate(origem, UriKind.Absolute, out var u) && u.Scheme == "https" && (u.Host == "www.youtube.com" || u.Host == "youtube.com");
+
     void Recebeu(WebView2 origem, string json)
     {
         JsonElement d;
         try { d = JsonDocument.Parse(json).RootElement; } catch { return; }
         if (d.ValueKind != JsonValueKind.Object || !d.TryGetProperty("acao", out var a)) return;
-        string S(string k) => d.TryGetProperty(k, out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : "";
         switch (a.GetString())
         {
             case "sairCinema": if (cinema && origem == web) SairCinema(); break;
@@ -563,12 +575,16 @@ public partial class MainWindow : Window
         if (feito) e.Handled = true;
     }
 
-    // ---------- modo de teste: só liga com BRISA_DEPURAR=<pasta> no ambiente (como o YT_DEPURAR do Mac) ----------
+    // ---------- modo de teste: só na montagem Debug, com BRISA_DEPURAR=<pasta> no ambiente (como o YT_DEPURAR do Mac) ----------
+    // Fica fora da versão final: ele roda qualquer JS na sua sessão logada do YouTube.
     // comando.js roda na página e a resposta vai pra resultado.txt; foto (arquivo vazio) vira foto.png;
     // ir.txt abre o endereço; aba.txt troca de aba.
     System.Windows.Threading.DispatcherTimer? relogioDepurar;
     void LigarDepuracao()
     {
+#if !DEBUG
+        return;
+#else
         var p = Environment.GetEnvironmentVariable("BRISA_DEPURAR");
         if (string.IsNullOrEmpty(p) || !Directory.Exists(p)) return;
         string Pegar(string n) { var f = Path.Combine(p, n); if (!File.Exists(f)) return ""; var t = File.ReadAllText(f).Trim(); File.Delete(f); return t.Length == 0 ? " " : t; }
@@ -591,6 +607,7 @@ public partial class MainWindow : Window
             }
         };
         relogioDepurar.Start();
+#endif
     }
 
     void GuardarJanela()
