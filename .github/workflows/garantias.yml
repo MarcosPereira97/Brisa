@@ -1,13 +1,11 @@
 # Garantias do Brisa: o que precisa continuar valendo a cada mudança.
-# Roda em push na main e na windows, em pull request e toda segunda (o YouTube muda o site sem avisar).
+# Roda a cada push na main e na windows e em pull request.
 name: Garantias
 
 on:
   push:
     branches: [main, windows]
   pull_request:
-  schedule:
-    - cron: "0 9 * * 1"
   workflow_dispatch:
 
 permissions:

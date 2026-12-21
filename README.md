@@ -140,7 +140,7 @@ Windows (`windows/`):
 - `montar.ps1`: monta o `Brisa.exe` em `windows\dist\Brisa`.
 - `testar.ps1`: teste de fumaça. Abre o app com uma pasta de dados vazia (sem tocar no seu login) e confere que o estilo e as regras carregam sem erro, que a página não abre `file:` nem protocolos de outros apps, que pedidos de permissão são negados e que um `ajustes.json` inválido não impede o app de abrir.
 
-Garantias no GitHub Actions (`.github/workflows/garantias.yml`), a cada push, pull request e toda segunda-feira:
+Garantias no GitHub Actions (`.github/workflows/garantias.yml`), a cada push e pull request:
 
 - **Sem segredos no histórico** (gitleaks, em todos os commits)
 - **JS da página válido** (`web/*.js`, compartilhado entre Mac e Windows)
