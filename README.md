@@ -62,6 +62,28 @@ cd Brisa
 
 O app é montado, instalado em `/Applications` e aberto. App montado no próprio Mac não passa pelo aviso do macOS.
 
+### Windows (este fork)
+
+Versão para Windows 10 e 11, feita com WPF + WebView2 (o Edge que já vem no Windows). Usa os mesmos `web/estilo.css` e `web/tela.js` do app de Mac, e tem um extra: o **modo fila**.
+
+```powershell
+git clone https://github.com/MarcosPereira97/Brisa.git
+cd Brisa
+.\windows\montar.ps1
+```
+
+Precisa do [.NET 10 SDK](https://dotnet.microsoft.com/download) (`winget install Microsoft.DotNet.SDK.10`). O app fica em `windows\dist\Brisa\Brisa.exe`. Os ajustes, a fila e o login ficam em `%LOCALAPPDATA%\Brisa`.
+
+**Modo fila:**
+- Passe o mouse em qualquer vídeo (Inscrições, busca, playlists, "A seguir") e clique em **+ Fila**. Clicar de novo (**✓ Na fila**) tira o vídeo da fila.
+- O painel da direita mostra a fila: **Tocar a fila**, tocar um item (clique duplo ou ▶), subir e descer, arrastar pra reordenar, tirar e limpar. Também dá pra adicionar o vídeo que está aberto.
+- Quando um vídeo termina e há fila, o próximo começa sozinho. O autoplay do YouTube não entra no meio.
+- A fila fica salva entre aberturas.
+
+Atalhos no Windows: Ctrl+1 a Ctrl+7 (abas), Ctrl+F ou Ctrl+L (busca), Alt+← e Alt+→, F5, Ctrl+Shift+C (modo cinema), **Ctrl+Shift+Q (mostrar/esconder a fila)**, **Ctrl+Shift+N (próximo da fila)**, Ctrl+= Ctrl+- Ctrl+0 (zoom), F11 (tela cheia).
+
+Ainda não tem no Windows: pré-carregamento das abas, foto da conta no botão e ícone próprio.
+
 ## Atalhos
 
 | Atalho | O que faz |
