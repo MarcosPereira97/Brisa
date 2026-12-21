@@ -140,13 +140,12 @@ Windows (`windows/`):
 - `montar.ps1`: monta o `Brisa.exe` em `windows\dist\Brisa`.
 - `testar.ps1`: teste de fumaça. Abre o app com uma pasta de dados vazia (sem tocar no seu login) e confere que o estilo e as regras carregam sem erro, que a página não abre `file:` nem protocolos de outros apps, que pedidos de permissão são negados e que um `ajustes.json` inválido não impede o app de abrir.
 
-Garantias no GitHub Actions (`.github/workflows/garantias.yml`), a cada push e pull request:
+CI no GitHub Actions (`.github/workflows/ci.yml`), a cada push e pull request:
 
-- **Sem segredos no histórico** (gitleaks, em todos os commits)
-- **JS da página válido** (`web/*.js`, compartilhado entre Mac e Windows)
-- **Windows:** build sem avisos, nenhum pacote com vulnerabilidade conhecida, `testar.ps1` contra o YouTube de verdade e a versão final sem o modo de depuração
-- **Mac:** `./montar.sh --pacote` continua montando o app original
-- **Dependabot** (`.github/dependabot.yml`): atualizações semanais do WebView2 e das Actions
+- **Windows:** build com avisos tratados como erro e o `testar.ps1` contra o YouTube de verdade, incluindo a versão final sem o modo de depuração
+- **Segredos:** gitleaks em todo o histórico
+
+O Dependabot (`.github/dependabot.yml`) abre PR toda semana quando sai versão nova do WebView2 ou das Actions.
 
 No Windows, a página só navega por `https` dentro do YouTube e do login do Google. Qualquer outro site abre no navegador padrão, protocolos de outros apps (`ms-settings:`, `zoommtg:`...) são barrados, câmera, microfone, localização e notificações são negados, e o app só aceita mensagens vindas do `youtube.com`.
 

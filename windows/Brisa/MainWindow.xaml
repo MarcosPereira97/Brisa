@@ -110,5 +110,12 @@
 
         <!-- ===== conteúdo: uma página por aba ===== -->
         <Grid x:Name="Paginas" Grid.Row="1"/>
+
+        <!-- enquanto a página da aba não tem conteúdo (a página fica escondida até lá) -->
+        <StackPanel x:Name="Carregando" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Image Source="icone.ico" Width="72" Height="72" Opacity="0.9"/>
+            <TextBlock x:Name="CarregandoTexto" Foreground="{DynamicResource Texto2}" FontFamily="{StaticResource Fonte}" FontSize="14"
+                       HorizontalAlignment="Center" Margin="0,14,0,0"/>
+        </StackPanel>
     </Grid>
 </Window>

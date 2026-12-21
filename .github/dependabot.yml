@@ -1,13 +1,11 @@
-# Atualizações automáticas: o WebView2 recebe correções de segurança com frequência.
+# Atualizações semanais: o WebView2 recebe correções de segurança com frequência.
 version: 2
 updates:
   - package-ecosystem: nuget
     directory: /windows/Brisa
-    target-branch: windows
     schedule:
       interval: weekly
   - package-ecosystem: github-actions
     directory: /
-    target-branch: windows
     schedule:
       interval: weekly
