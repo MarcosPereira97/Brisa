@@ -1,7 +1,7 @@
 ﻿<Window x:Class="Brisa.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Brisa" Width="1440" Height="900" MinWidth="820" MinHeight="560"
+        Title="Brisa" Icon="icone.ico" Width="1440" Height="900" MinWidth="820" MinHeight="560"
         Background="{DynamicResource Fundo}" UseLayoutRounding="True">
     <Window.Resources>
         <FontFamily x:Key="Icones">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>

@@ -9,6 +9,7 @@
     <AssemblyName>Brisa</AssemblyName>
     <Version>1.0.0</Version>
     <Product>Brisa</Product>
+    <ApplicationIcon>icone.ico</ApplicationIcon>
     <SatelliteResourceLanguages>pt-BR;en;es</SatelliteResourceLanguages>
   </PropertyGroup>
 
@@ -21,6 +22,7 @@
     <None Include="..\..\web\estilo.css" Link="web\estilo.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\web\tela.js" Link="web\tela.js" CopyToOutputDirectory="PreserveNewest" />
     <None Update="web\fila.js" CopyToOutputDirectory="PreserveNewest" />
+    <Resource Include="icone.ico" />
   </ItemGroup>
 
 </Project>

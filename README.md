@@ -82,7 +82,9 @@ Precisa do [.NET 10 SDK](https://dotnet.microsoft.com/download) (`winget install
 
 Atalhos no Windows: Ctrl+1 a Ctrl+7 (abas), Ctrl+F ou Ctrl+L (busca), Alt+← e Alt+→, F5, Ctrl+Shift+C (modo cinema), **Ctrl+Shift+Q (mostrar/esconder a fila)**, **Ctrl+Shift+N (próximo da fila)**, Ctrl+= Ctrl+- Ctrl+0 (zoom), F11 (tela cheia).
 
-Ainda não tem no Windows: pré-carregamento das abas, foto da conta no botão e ícone próprio.
+Ainda não tem no Windows: pré-carregamento das abas e foto da conta no botão.
+
+O ícone do Windows (`windows/icone-windows.svg`) é próprio: um play levado por linhas de brisa, num ladrilho coral e carmim.
 
 ## Atalhos
 
