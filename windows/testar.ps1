@@ -4,7 +4,10 @@
 #   - a página só navega por http(s): file: e ms-settings: são barrados
 #   - pedidos de permissão (localização) são negados
 #   - um ajustes.json com valores inválidos não impede o app de abrir
-# Uso: .\windows\testar.ps1     (sai com código 1 se algum item falhar)
+# Com -VersaoFinal, também monta em Release e confere que o modo de depuração não existe nela
+# (no CI; na sua máquina, a versão final abriria com a sua conta).
+# Uso: .\windows\testar.ps1 [-VersaoFinal]     (sai com código 1 se algum item falhar)
+param([switch]$VersaoFinal)
 $ErrorActionPreference = 'Stop'
 $aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 dotnet build (Join-Path $aqui 'Brisa\Brisa.csproj') -c Debug -v q --nologo | Out-Null
@@ -53,5 +56,26 @@ try {
   if (-not $app.HasExited) { Stop-Process -Id $app.Id }
   Start-Sleep 2
   Remove-Item -Recurse -Force $base -ErrorAction SilentlyContinue
+}
+
+if ($VersaoFinal) {
+  # A versão final tem que ignorar BRISA_DEPURAR: o comando.js não pode rodar nem gerar resultado.txt
+  dotnet build (Join-Path $aqui 'Brisa\Brisa.csproj') -c Release -v q --nologo | Out-Null
+  if ($LASTEXITCODE -ne 0) { Write-Host 'Falhou ao montar a versão final'; exit 1 }
+  $dep2 = Join-Path ([IO.Path]::GetTempPath()) ("brisa-final-" + [guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Force $dep2 | Out-Null
+  $env:BRISA_DEPURAR = $dep2; Remove-Item Env:BRISA_PASTA -ErrorAction SilentlyContinue
+  $final = Start-Process (Join-Path $aqui 'Brisa\bin\Release\net10.0-windows\Brisa.exe') -PassThru
+  try {
+    Start-Sleep 10
+    Set-Content -Encoding utf8 (Join-Path $dep2 'comando.js') "'rodou'"
+    Start-Sleep 4
+    Confere 'versão final abre' (-not $final.HasExited)
+    Confere 'versão final sem modo de depuração' (-not (Test-Path (Join-Path $dep2 'resultado.txt')))
+  } finally {
+    if (-not $final.HasExited) { Stop-Process -Id $final.Id }
+    Start-Sleep 2
+    Remove-Item -Recurse -Force $dep2 -ErrorAction SilentlyContinue
+  }
 }
 if ($falhas) { Write-Host "$falhas falha(s)"; exit 1 } else { Write-Host 'Tudo certo' }

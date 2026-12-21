@@ -579,7 +579,9 @@ public partial class MainWindow : Window
     // Fica fora da versão final: ele roda qualquer JS na sua sessão logada do YouTube.
     // comando.js roda na página e a resposta vai pra resultado.txt; foto (arquivo vazio) vira foto.png;
     // ir.txt abre o endereço; aba.txt troca de aba.
+#if DEBUG
     System.Windows.Threading.DispatcherTimer? relogioDepurar;
+#endif
     void LigarDepuracao()
     {
 #if !DEBUG
