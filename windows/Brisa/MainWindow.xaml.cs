@@ -66,6 +66,7 @@ public partial class MainWindow : Window
     bool cinema, telaCheia;
     WindowState estadoAntes;
     string ultimoAviso = "";
+    bool idiomaAvisado;
 
     static string Recurso(string nome)
     {
@@ -102,7 +103,6 @@ public partial class MainWindow : Window
         var pasta = Path.Combine(Ajustes.Pasta, "Perfil");
         ambiente = await CoreWebView2Environment.CreateAsync(null, pasta,
             new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required"));
-        await AvisarIdiomaAoYouTube();
         await IrParaAba(ABA_INICIAL);
         LigarDepuracao();
     }
@@ -181,6 +181,9 @@ public partial class MainWindow : Window
         c.ContainsFullScreenElementChanged += (_, _) => { if (v == web) TelaCheia(c.ContainsFullScreenElement); };
         c.ProcessFailed += (_, e) => { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited && v == web) c.Reload(); };
 
+        // o cookie de idioma vai pela própria página, antes de ela navegar: antes havia um segundo WebView2
+        // só pra isso, e a abertura esperava dois navegadores subirem
+        if (!idiomaAvisado) { idiomaAvisado = true; await AvisarIdiomaAoYouTube(c); }
         c.Navigate(EnderecoDaAba(caminho).AbsoluteUri);
         return v;
     }
@@ -220,11 +223,20 @@ public partial class MainWindow : Window
         var v = paginas.TryGetValue(caminho, out var ja) ? ja : await CriarPagina(caminho);
         abaAtual = caminho;
         web = v;
-        foreach (var p in paginas.Values) p.Visibility = p == v ? Visibility.Visible : Visibility.Hidden;
+        MostrarPaginaAtual();
         MarcarAba();
         AtualizarBotoes();
         AvisarColunas(true, v);
-        v.Focus();
+    }
+
+    // Só a página da aba à vista aparece. O "Carregando…" cobre só a subida do navegador (antes de existir
+    // página): esconder a página até ela ter conteúdo deixava a abertura mais lenta, porque o WebView2 baixa
+    // a prioridade de página escondida. A troca de escondida pra visível também faz o WebView2 redesenhar.
+    void MostrarPaginaAtual()
+    {
+        foreach (var p in paginas.Values) p.Visibility = p == web ? Visibility.Visible : Visibility.Hidden;
+        Carregando.Visibility = web == null ? Visibility.Visible : Visibility.Collapsed;
+        web?.Focus();
     }
 
     async Task VoltarAoInicioDaAba(WebView2 v, string caminho)
@@ -432,6 +444,7 @@ public partial class MainWindow : Window
         BotaoTema.ToolTip = Textos.Tr("Alternar modo claro e escuro");
         BotaoConta.ToolTip = Textos.Tr("Conta e ajustes");
         BuscaDica.Text = Textos.Tr("Buscar no YouTube");
+        CarregandoTexto.Text = Textos.Tr("Carregando…");
     }
 
     void Conta_Click(object s, RoutedEventArgs e)
@@ -519,21 +532,16 @@ public partial class MainWindow : Window
         AplicarTextos();
         MontarAbas();
         await RefazerScripts();
-        await AvisarIdiomaAoYouTube();
+        if (web?.CoreWebView2 != null) await AvisarIdiomaAoYouTube(web.CoreWebView2);
         // a aba Música só recarrega se estiver à vista, pra não cortar a música tocando por trás
         foreach (var (c, v) in paginas) if (c != ABA_MUSICA || v == web) v.CoreWebView2.Reload();
     }
     // o YouTube guarda o idioma no cookie PREF (hl=...): com idioma escolhido, o app grava o mesmo ali
-    async Task AvisarIdiomaAoYouTube()
+    async Task AvisarIdiomaAoYouTube(CoreWebView2 pagina)
     {
-        if (ambiente == null) return;
-        // o gerenciador de cookies vem de uma página; usa a primeira que existir ou uma temporária
-        var v = paginas.Values.FirstOrDefault();
-        WebView2? temp = null;
-        if (v == null) { temp = new WebView2 { Visibility = Visibility.Collapsed }; Paginas.Children.Add(temp); await temp.EnsureCoreWebView2Async(ambiente); v = temp; }
         try
         {
-            var loja = v.CoreWebView2.CookieManager;
+            var loja = pagina.CookieManager;
             var cookies = await loja.GetCookiesAsync(SITE);
             var atual = cookies.FirstOrDefault(c => c.Name == "PREF");
             var partes = (atual?.Value ?? "").Split('&').Where(p => p.Length > 0 && !p.StartsWith("hl=")).ToList();
@@ -548,8 +556,8 @@ public partial class MainWindow : Window
                 loja.AddOrUpdateCookie(novo);
             }
         }
-        catch { }
-        finally { if (temp != null) { Paginas.Children.Remove(temp); temp.Dispose(); } }
+        // sem o cookie o YouTube só fica no idioma da conta: não vale impedir a abertura por isso
+        catch (Exception ex) { Registro.Erro("idioma do YouTube", ex); }
     }
 
     // ---------- atalhos ----------

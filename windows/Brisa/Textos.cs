@@ -34,6 +34,7 @@ public static class Textos
         ["Playlists"] = ("Playlists", "Listas"),
         ["Canais"] = ("Channels", "Canales"),
         ["Música"] = ("Music", "Música"),
+        ["Carregando…"] = ("Loading…", "Cargando…"),
         ["Inscrições fica sempre na barra"] = ("Subscriptions always stays in the bar", "Suscripciones siempre queda en la barra"),
         ["Voltar (Alt+←)"] = ("Back (Alt+←)", "Atrás (Alt+←)"),
         ["Avançar (Alt+→)"] = ("Forward (Alt+→)", "Adelante (Alt+→)"),
