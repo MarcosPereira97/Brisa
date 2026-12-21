@@ -597,7 +597,18 @@ public partial class MainWindow : Window
 #else
         var p = Environment.GetEnvironmentVariable("BRISA_DEPURAR");
         if (string.IsNullOrEmpty(p) || !Directory.Exists(p)) return;
-        string Pegar(string n) { var f = Path.Combine(p, n); if (!File.Exists(f)) return ""; var t = File.ReadAllText(f).Trim(); File.Delete(f); return t.Length == 0 ? " " : t; }
+        // Pega o pedido e apaga o arquivo. Pedido com conteúdo (ir, aba, comando) vazio ou ainda trancado está no meio
+        // da escrita: fica pro próximo segundo, em vez de ser apagado e perdido. O "foto" é um aviso vazio de propósito.
+        string Pegar(string n, bool comConteudo = true)
+        {
+            var f = Path.Combine(p, n);
+            if (!File.Exists(f)) return "";
+            string t;
+            try { t = File.ReadAllText(f).Trim(); } catch (IOException) { return ""; }
+            if (comConteudo && t.Length == 0) return "";
+            File.Delete(f);
+            return t.Length == 0 ? " " : t;
+        }
         relogioDepurar = new() { Interval = TimeSpan.FromSeconds(1) };
         relogioDepurar.Tick += async (_, _) =>
         {
@@ -610,7 +621,7 @@ public partial class MainWindow : Window
                 try { r = await web.ExecuteScriptAsync(js); } catch (Exception ex) { r = "ERRO: " + ex.Message; }
                 File.WriteAllText(Path.Combine(p, "resultado.txt"), r);
             }
-            if (Pegar("foto").Length > 0)
+            if (Pegar("foto", comConteudo: false).Length > 0)
             {
                 using var f = File.Create(Path.Combine(p, "foto.png"));
                 await web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, f);

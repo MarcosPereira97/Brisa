@@ -6,8 +6,9 @@
 #   - um ajustes.json com valores inválidos não impede o app de abrir
 # Com -VersaoFinal, também monta em Release e confere que o modo de depuração não existe nela
 # (no CI; na sua máquina, a versão final abriria com a sua conta).
-# Uso: .\windows\testar.ps1 [-VersaoFinal]     (sai com código 1 se algum item falhar)
-param([switch]$VersaoFinal)
+# Com -Evidencias <pasta>, guarda a foto da busca como carregou na primeira vez (sem refresh e sem mouse).
+# Uso: .\windows\testar.ps1 [-VersaoFinal] [-Evidencias <pasta>]     (sai com código 1 se algum item falhar)
+param([switch]$VersaoFinal, [string]$Evidencias)
 $ErrorActionPreference = 'Stop'
 $aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 dotnet build (Join-Path $aqui 'Brisa\Brisa.csproj') -c Debug -v q --nologo | Out-Null
@@ -24,16 +25,21 @@ $exe = Join-Path $aqui 'Brisa\bin\Debug\net10.0-windows\Brisa.exe'
 $app = Start-Process $exe -PassThru
 $falhas = 0
 function Confere($nome, $ok) { if ($ok) { Write-Host "  ok    $nome" } else { Write-Host "  FALHA $nome"; $script:falhas++ } }
+# grava o pedido inteiro de uma vez (arquivo temporário + troca de nome): o app nunca lê um arquivo pela metade
+function Escrever($pasta, $nome, $texto) {
+  $tmp = Join-Path $pasta ($nome + '.tmp'); Set-Content -Encoding utf8 $tmp $texto
+  Move-Item -Force $tmp (Join-Path $pasta $nome)
+}
 function Rodar($js, $espera = 3) {
   $r = Join-Path $dep 'resultado.txt'; Remove-Item $r -ErrorAction SilentlyContinue
-  Set-Content -Encoding utf8 (Join-Path $dep 'comando.js') $js
+  Escrever $dep 'comando.js' $js
   for ($i = 0; $i -lt $espera * 4 -and -not (Test-Path $r); $i++) { Start-Sleep -Milliseconds 250 }
   if (Test-Path $r) { (Get-Content -Raw $r).Trim() } else { '' }
 }
 try {
   Start-Sleep 8
   Confere 'abre com ajustes inválidos' (-not $app.HasExited)
-  Set-Content -Encoding utf8 (Join-Path $dep 'ir.txt') 'https://www.youtube.com/results?search_query=jazz'
+  Escrever $dep 'ir.txt' 'https://www.youtube.com/results?search_query=jazz'
   # espera a busca ter vídeos (até 30 s): no runner do CI o YouTube às vezes demora mais que na sua máquina
   $js = "JSON.stringify({tela: !!window.__tela, erros: window.__telaErros || null, cinema: typeof window.telaCinema, estilo: !!document.getElementById('tela-estilo'), cartoes: document.querySelectorAll('ytd-video-renderer, yt-lockup-view-model').length})"
   $estado = $null
@@ -46,6 +52,14 @@ try {
   Confere 'sem erros no script injetado' ($null -ne $estado.erros -and $estado.erros.Count -eq 0)
   Confere 'estilo aplicado' $estado.estilo
   Confere 'busca mostra vídeos' ($estado.cartoes -gt 0)
+  if ($Evidencias) {
+    New-Item -ItemType Directory -Force $Evidencias | Out-Null
+    $foto = Join-Path $dep 'foto.png'; Remove-Item $foto -ErrorAction SilentlyContinue
+    Escrever $dep 'foto' ''
+    for ($i = 0; $i -lt 20 -and -not (Test-Path $foto); $i++) { Start-Sleep -Milliseconds 250 }
+    Start-Sleep -Milliseconds 300
+    if (Test-Path $foto) { Copy-Item $foto (Join-Path $Evidencias ("busca-{0}-videos.png" -f [int]$estado.cartoes)) }
+  }
   if (-not ($estado.cartoes -gt 0)) {
     # o que o YouTube entregou no lugar (consentimento de cookies, "não sou um robô", layout novo...)
     Write-Host ("        página: " + (Rodar "JSON.stringify({url: location.href, titulo: document.title, texto: (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 300)})"))
@@ -78,7 +92,7 @@ if ($VersaoFinal) {
   $final = Start-Process (Join-Path $aqui 'Brisa\bin\Release\net10.0-windows\Brisa.exe') -PassThru
   try {
     Start-Sleep 10
-    Set-Content -Encoding utf8 (Join-Path $dep2 'comando.js') "'rodou'"
+    Escrever $dep2 'comando.js' "'rodou'"
     Start-Sleep 4
     Confere 'versão final abre' (-not $final.HasExited)
     Confere 'versão final sem modo de depuração' (-not (Test-Path (Join-Path $dep2 'resultado.txt')))

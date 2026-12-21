@@ -36,7 +36,16 @@ jobs:
       # Se falhar sem ninguém ter mexido no código, quase sempre o YouTube mudou o site.
       - name: Teste
         shell: powershell
-        run: .\windows\testar.ps1 -VersaoFinal
+        run: .\windows\testar.ps1 -VersaoFinal -Evidencias evidencias
+
+      # foto da busca como carregou na primeira vez, sem refresh: a prova de que a listagem aparece sozinha
+      - name: Evidências
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias
+          path: evidencias/
+          if-no-files-found: ignore
 
   segredos:
     name: Segredos
