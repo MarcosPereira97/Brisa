@@ -1,0 +1,59 @@
+# CI do Brisa para Windows: roda a cada push na main e em pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build windows/Brisa/Brisa.csproj -c Release -warnaserror
+
+      # Abre o app contra o YouTube de verdade: estilo e regras carregam sem erro, file: e ms-settings:
+      # são barrados, permissões negadas e a versão final não tem modo de depuração.
+      # Se falhar sem ninguém ter mexido no código, quase sempre o YouTube mudou o site.
+      - name: Teste
+        shell: powershell
+        run: .\windows\testar.ps1 -VersaoFinal -Evidencias evidencias
+
+      # fotos da abertura e da busca como carregaram, sem refresh: a prova de que a listagem aparece sozinha
+      - name: Evidências
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias
+          path: evidencias/
+          if-no-files-found: ignore
+
+  segredos:
+    name: Segredos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # o histórico inteiro: um segredo apagado continua público nos commits antigos
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
