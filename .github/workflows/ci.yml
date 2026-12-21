@@ -38,7 +38,7 @@ jobs:
         shell: powershell
         run: .\windows\testar.ps1 -VersaoFinal -Evidencias evidencias
 
-      # foto da busca como carregou na primeira vez, sem refresh: a prova de que a listagem aparece sozinha
+      # fotos da abertura e da busca como carregaram, sem refresh: a prova de que a listagem aparece sozinha
       - name: Evidências
         if: always()
         uses: actions/upload-artifact@v4

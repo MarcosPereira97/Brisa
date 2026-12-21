@@ -6,7 +6,7 @@
 #   - um ajustes.json com valores inválidos não impede o app de abrir
 # Com -VersaoFinal, também monta em Release e confere que o modo de depuração não existe nela
 # (no CI; na sua máquina, a versão final abriria com a sua conta).
-# Com -Evidencias <pasta>, guarda a foto da busca como carregou na primeira vez (sem refresh e sem mouse).
+# Com -Evidencias <pasta>, guarda as fotos da abertura e da busca como carregaram (sem refresh e sem mouse).
 # Uso: .\windows\testar.ps1 [-VersaoFinal] [-Evidencias <pasta>]     (sai com código 1 se algum item falhar)
 param([switch]$VersaoFinal, [string]$Evidencias)
 $ErrorActionPreference = 'Stop'
@@ -30,6 +30,15 @@ function Escrever($pasta, $nome, $texto) {
   $tmp = Join-Path $pasta ($nome + '.tmp'); Set-Content -Encoding utf8 $tmp $texto
   Move-Item -Force $tmp (Join-Path $pasta $nome)
 }
+function Foto($nome) {
+  if (-not $Evidencias) { return }
+  New-Item -ItemType Directory -Force $Evidencias | Out-Null
+  $foto = Join-Path $dep 'foto.png'; Remove-Item $foto -ErrorAction SilentlyContinue
+  Escrever $dep 'foto' ''
+  for ($i = 0; $i -lt 20 -and -not (Test-Path $foto); $i++) { Start-Sleep -Milliseconds 250 }
+  Start-Sleep -Milliseconds 300
+  if (Test-Path $foto) { Copy-Item $foto (Join-Path $Evidencias $nome) }
+}
 function Rodar($js, $espera = 3) {
   $r = Join-Path $dep 'resultado.txt'; Remove-Item $r -ErrorAction SilentlyContinue
   Escrever $dep 'comando.js' $js
@@ -39,7 +48,22 @@ function Rodar($js, $espera = 3) {
 try {
   Start-Sleep 8
   Confere 'abre com ajustes inválidos' (-not $app.HasExited)
-  Escrever $dep 'ir.txt' 'https://www.youtube.com/results?search_query=jazz'
+  # a primeira tela tem que ter conteúdo sozinha: ninguém deu refresh nem mexeu o mouse até aqui
+  $abertura = $null
+  for ($i = 0; $i -lt 10 -and -not ($abertura -and $abertura.texto -gt 0); $i++) {
+    $r = Rodar "JSON.stringify({url: location.pathname, texto: document.querySelector('ytd-browse:not([hidden])') ? document.querySelector('ytd-browse:not([hidden])').innerText.trim().length : 0})"
+    if ($r -match '^"') { $abertura = $r | ConvertFrom-Json | ConvertFrom-Json } else { Start-Sleep 2 }
+  }
+  Confere ("abertura mostra conteúdo sem refresh (" + $abertura.url + ")") ($abertura.texto -gt 0)
+  Foto 'abertura.png'
+
+  # navega pra busca; no CI o primeiro pedido às vezes chega antes de a página inicial terminar e se perde,
+  # então pede de novo até a busca estar aberta
+  for ($i = 0; $i -lt 6; $i++) {
+    Escrever $dep 'ir.txt' 'https://www.youtube.com/results?search_query=jazz'
+    Start-Sleep 4
+    if ((Rodar 'location.pathname') -match 'results') { break }
+  }
   # espera a busca ter vídeos (até 30 s): no runner do CI o YouTube às vezes demora mais que na sua máquina
   $js = "JSON.stringify({tela: !!window.__tela, erros: window.__telaErros || null, cinema: typeof window.telaCinema, estilo: !!document.getElementById('tela-estilo'), cartoes: document.querySelectorAll('ytd-video-renderer, yt-lockup-view-model').length})"
   $estado = $null
@@ -52,14 +76,7 @@ try {
   Confere 'sem erros no script injetado' ($null -ne $estado.erros -and $estado.erros.Count -eq 0)
   Confere 'estilo aplicado' $estado.estilo
   Confere 'busca mostra vídeos' ($estado.cartoes -gt 0)
-  if ($Evidencias) {
-    New-Item -ItemType Directory -Force $Evidencias | Out-Null
-    $foto = Join-Path $dep 'foto.png'; Remove-Item $foto -ErrorAction SilentlyContinue
-    Escrever $dep 'foto' ''
-    for ($i = 0; $i -lt 20 -and -not (Test-Path $foto); $i++) { Start-Sleep -Milliseconds 250 }
-    Start-Sleep -Milliseconds 300
-    if (Test-Path $foto) { Copy-Item $foto (Join-Path $Evidencias ("busca-{0}-videos.png" -f [int]$estado.cartoes)) }
-  }
+  Foto ("busca-{0}-videos.png" -f [int]$estado.cartoes)
   if (-not ($estado.cartoes -gt 0)) {
     # o que o YouTube entregou no lugar (consentimento de cookies, "não sou um robô", layout novo...)
     Write-Host ("        página: " + (Rodar "JSON.stringify({url: location.href, titulo: document.title, texto: (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 300)})"))
