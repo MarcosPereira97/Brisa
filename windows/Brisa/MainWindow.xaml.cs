@@ -1,6 +1,6 @@
 ﻿// Brisa para Windows: a mesma ideia do app de Mac (fonte/main.swift), com WPF + WebView2.
 // O youtube.com roda por baixo, restilizado pelo web/estilo.css e com as regras do web/tela.js,
-// os mesmos arquivos do app de Mac. Exclusivo do Windows: o modo fila (web/fila.js + painel ao lado).
+// os mesmos arquivos do app de Mac. A fila é a do próprio YouTube ("Adicionar à fila"), que funciona aqui.
 // Não é afiliado ao YouTube nem ao Google.
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -62,8 +62,6 @@ public partial class MainWindow : Window
     string abaAtual = ABA_INICIAL;
     bool cinema, telaCheia;
     WindowState estadoAntes;
-    readonly ObservableCollection<ItemDaFila> fila;
-    ItemDaFila? tocando;
     string ultimoAviso = "";
 
     static string Recurso(string nome)
@@ -76,9 +74,6 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        fila = new ObservableCollection<ItemDaFila>(aj.Fila);
-        ListaFila.ItemsSource = fila;
-        fila.CollectionChanged += (_, _) => FilaMudou();
 
         if (aj.Janela is { Length: 4 } r && r[2] > 400 && r[3] > 300)
         {
@@ -91,8 +86,6 @@ public partial class MainWindow : Window
         AplicarTema();
         AplicarTextos();
         MontarAbas();
-        PainelFila.Visibility = aj.FilaAberta ? Visibility.Visible : Visibility.Collapsed;
-        FilaMudou();
 
         SourceInitialized += (_, _) => { BarraDeTituloEscura(); EncaixarNoMonitor(); };
         Loaded += async (_, _) => await Comecar();
@@ -131,12 +124,10 @@ public partial class MainWindow : Window
                $"const TELA_CLARO = {(aj.TemaClaro ? "true" : "false")};\n" +
                $"const TELA_SEM_REC = {(aj.SemRecomendacoes ? "true" : "false")};\n" +
                $"const TELA_TEXTOS = {Js(Textos.DaPagina())};\n" +
-               $"const FILA_TEXTOS = {Js(Textos.DaFila())};\n" +
                $"const TELA_CSS = {Js(css)};\n" +
                // cada parte no seu try: um erro numa não derruba a outra (e fica em __telaErros pro modo de teste)
                "window.__telaErros = [];\n" +
-               "try {\n" + Recurso("tela.js") + "\n} catch (e) { window.__telaErros.push('tela: ' + e.message); }\n" +
-               "try {\n" + Recurso("fila.js") + "\n} catch (e) { window.__telaErros.push('fila: ' + e.message); }\n}\n" +
+               "try {\n" + Recurso("tela.js") + "\n} catch (e) { window.__telaErros.push('tela: ' + e.message); }\n}\n" +
                // no YouTube Music o estilo do Brisa não entra: só some a barra de rolagem
                "if (location.hostname === 'music.youtube.com') { const s = document.createElement('style');" +
                "s.textContent = 'html, body, * { scrollbar-width: none !important; } ::-webkit-scrollbar { display: none !important; }';" +
@@ -179,7 +170,7 @@ public partial class MainWindow : Window
         c.WebMessageReceived += (_, e) => Recebeu(v, e.WebMessageAsJson);
         c.HistoryChanged += (_, _) => { if (v == web) AtualizarBotoes(); };
         c.SourceChanged += (_, _) => { if (v == web) AtualizarBotoes(); };
-        c.NavigationCompleted += (_, _) => { AvisarColunas(true, v); MandarFila(v); };
+        c.NavigationCompleted += (_, _) => AvisarColunas(true, v);
         c.ContainsFullScreenElementChanged += (_, _) => { if (v == web) TelaCheia(c.ContainsFullScreenElement); };
         c.ProcessFailed += (_, e) => { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited && v == web) c.Reload(); };
 
@@ -263,7 +254,6 @@ public partial class MainWindow : Window
         BotaoVoltar.IsEnabled = c?.CanGoBack ?? false;
         BotaoAvancar.IsEnabled = c?.CanGoForward ?? false;
         BotaoCinema.IsEnabled = NaPaginaDeVideo;
-        BotaoAdicionarAtual.IsEnabled = NaPaginaDeVideo;
         if (cinema && !NaPaginaDeVideo) SairCinema();
     }
     bool NaPaginaDeVideo => web?.Source is { } u && HostDeDentro(u.Host) && u.Host != "music.youtube.com" && u.AbsolutePath == "/watch";
@@ -296,138 +286,7 @@ public partial class MainWindow : Window
         {
             case "sairCinema": if (cinema && origem == web) SairCinema(); break;
             case "telaCheia": if (origem == web) TelaCheia(!telaCheia); break;
-            case "fila": Enfileirar(new ItemDaFila { Id = S("id"), Titulo = S("titulo"), Canal = S("canal") }, origem); break;
-            case "filaRemover": RemoverDaFila(S("id"), origem); break;
-            case "terminou":
-                if (origem == web && fila.Count > 0) Tocar(fila[0]);
-                else if (tocando?.Id == S("id")) { tocando = null; FilaMudou(); }
-                break;
         }
-    }
-
-    // ---------- fila ----------
-    static bool IdValido(string id) => id.Length == 11 && id.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_');
-
-    void Enfileirar(ItemDaFila item, WebView2? origem)
-    {
-        if (!IdValido(item.Id)) return;
-        if (fila.Any(f => f.Id == item.Id)) { Aviso(origem, Textos.Tr("Já está na fila")); return; }
-        if (string.IsNullOrWhiteSpace(item.Titulo)) item.Titulo = item.Id;
-        fila.Add(item);
-        Aviso(origem, string.Format(Textos.Tr("Adicionado à fila ({0})"), fila.Count));
-    }
-    void RemoverDaFila(string id, WebView2? origem)
-    {
-        var item = fila.FirstOrDefault(f => f.Id == id);
-        if (item == null) return;
-        fila.Remove(item);
-        Aviso(origem, Textos.Tr("Tirado da fila"));
-    }
-    void Aviso(WebView2? v, string texto)
-    {
-        if (v?.CoreWebView2 != null) _ = v.ExecuteScriptAsync($"window.telaAviso && window.telaAviso({Js(texto)})");
-    }
-
-    // toca um item: sai da fila e vira o "tocando agora". Toca na aba à vista (ou nas Inscrições, se a vista for a Música).
-    async void Tocar(ItemDaFila item)
-    {
-        fila.Remove(item);
-        tocando = item;
-        FilaMudou();
-        if (web == null || abaAtual == ABA_MUSICA) await IrParaAba(ABA_INICIAL);
-        var v = web!;
-        var host = v.Source?.Host ?? "";
-        if (host == "www.youtube.com" || host == "youtube.com")
-            await v.ExecuteScriptAsync($"window.telaTocar ? window.telaTocar({Js(item.Id)}) : location.assign('/watch?v={item.Id}')");
-        else v.CoreWebView2.Navigate(SITE + "/watch?v=" + item.Id);
-    }
-
-    void FilaMudou()
-    {
-        aj.Fila = fila.ToList();
-        aj.Salvar();
-        ContadorFila.Visibility = fila.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ContadorFilaTexto.Text = fila.Count.ToString();
-        FilaVazia.Visibility = fila.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        BotaoTocarFila.IsEnabled = BotaoLimpar.IsEnabled = BotaoProximo.IsEnabled = fila.Count > 0;
-        CaixaTocando.Visibility = tocando != null ? Visibility.Visible : Visibility.Collapsed;
-        TituloTocando.Text = tocando?.Titulo ?? "";
-        foreach (var v in paginas.Values) MandarFila(v);
-    }
-    void MandarFila(WebView2 v)
-    {
-        if (v.CoreWebView2 != null) _ = v.ExecuteScriptAsync($"window.telaFilaIds && window.telaFilaIds({Js(fila.Select(f => f.Id))})");
-    }
-
-    void AlternarFila_Click(object s, RoutedEventArgs e) => AlternarFila();
-    void AlternarFila()
-    {
-        aj.FilaAberta = PainelFila.Visibility != Visibility.Visible;
-        PainelFila.Visibility = aj.FilaAberta && !cinema ? Visibility.Visible : Visibility.Collapsed;
-        aj.Salvar();
-        AvisarColunas(true);
-    }
-    void Proximo_Click(object s, RoutedEventArgs e) { if (fila.Count > 0) Tocar(fila[0]); }
-    void TocarFila_Click(object s, RoutedEventArgs e) { if (fila.Count > 0) Tocar(fila[0]); }
-    void Limpar_Click(object s, RoutedEventArgs e) { fila.Clear(); }
-    async void AdicionarAtual_Click(object s, RoutedEventArgs e)
-    {
-        if (web?.CoreWebView2 == null) return;
-        var r = await web.ExecuteScriptAsync("window.telaVideoAtual ? window.telaVideoAtual() : null");
-        try
-        {
-            var d = JsonDocument.Parse(r).RootElement;
-            if (d.ValueKind != JsonValueKind.Object) return;
-            Enfileirar(new ItemDaFila
-            {
-                Id = d.GetProperty("id").GetString() ?? "",
-                Titulo = d.GetProperty("titulo").GetString() ?? "",
-                Canal = d.GetProperty("canal").GetString() ?? "",
-            }, web);
-        }
-        catch { }
-    }
-    static ItemDaFila? ItemDe(object s) => (s as FrameworkElement)?.Tag as ItemDaFila;
-    void ItemTocar_Click(object s, RoutedEventArgs e) { if (ItemDe(s) is { } i) Tocar(i); }
-    void ItemRemover_Click(object s, RoutedEventArgs e) { if (ItemDe(s) is { } i) fila.Remove(i); }
-    void ItemSubir_Click(object s, RoutedEventArgs e) => Mover(ItemDe(s), -1);
-    void ItemDescer_Click(object s, RoutedEventArgs e) => Mover(ItemDe(s), +1);
-    void Mover(ItemDaFila? i, int passo)
-    {
-        if (i == null) return;
-        var de = fila.IndexOf(i);
-        var para = Math.Clamp(de + passo, 0, fila.Count - 1);
-        if (de >= 0 && de != para) fila.Move(de, para);
-    }
-    void ListaFila_DoubleClick(object s, MouseButtonEventArgs e)
-    {
-        if (e.OriginalSource is DependencyObject o && ItemsControl.ContainerFromElement(ListaFila, o) is ListBoxItem li && li.DataContext is ItemDaFila i) Tocar(i);
-    }
-
-    // arrastar pra reordenar
-    Point inicioArraste;
-    ItemDaFila? arrastado;
-    void ListaFila_MouseDown(object s, MouseButtonEventArgs e)
-    {
-        inicioArraste = e.GetPosition(ListaFila);
-        arrastado = e.OriginalSource is DependencyObject o && o is not ButtonBase && ItemsControl.ContainerFromElement(ListaFila, o) is ListBoxItem li
-            ? li.DataContext as ItemDaFila : null;
-    }
-    void ListaFila_MouseMove(object s, MouseEventArgs e)
-    {
-        if (arrastado == null || e.LeftButton != MouseButtonState.Pressed) return;
-        var d = e.GetPosition(ListaFila) - inicioArraste;
-        if (Math.Abs(d.Y) < SystemParameters.MinimumVerticalDragDistance) return;
-        var item = arrastado; arrastado = null;
-        DragDrop.DoDragDrop(ListaFila, item, DragDropEffects.Move);
-    }
-    void ListaFila_Drop(object s, DragEventArgs e)
-    {
-        if (e.Data.GetData(typeof(ItemDaFila)) is not ItemDaFila item) return;
-        var alvo = e.OriginalSource is DependencyObject o && ItemsControl.ContainerFromElement(ListaFila, o) is ListBoxItem li ? li.DataContext as ItemDaFila : null;
-        var de = fila.IndexOf(item);
-        var para = alvo != null ? fila.IndexOf(alvo) : fila.Count - 1;
-        if (de >= 0 && para >= 0 && de != para) fila.Move(de, para);
     }
 
     // ---------- modo cinema e tela cheia ----------
@@ -442,14 +301,12 @@ public partial class MainWindow : Window
         if (pagina != web) { _ = pagina.ExecuteScriptAsync("window.telaCinema && window.telaCinema(false)"); return; }
         cinema = true;
         Barra.Visibility = Visibility.Collapsed;
-        PainelFila.Visibility = Visibility.Collapsed;
         pagina.Focus();
     }
     void SairCinema()
     {
         cinema = false;
         if (!telaCheia) Barra.Visibility = Visibility.Visible;
-        PainelFila.Visibility = aj.FilaAberta && !telaCheia ? Visibility.Visible : Visibility.Collapsed;
         if (web?.CoreWebView2 != null) _ = web.ExecuteScriptAsync("window.telaCinema && window.telaCinema(false)");
     }
     void TelaCheia(bool ligar)
@@ -464,14 +321,13 @@ public partial class MainWindow : Window
             ResizeMode = ResizeMode.NoResize;
             WindowState = WindowState.Maximized;
             Barra.Visibility = Visibility.Collapsed;
-            PainelFila.Visibility = Visibility.Collapsed;
         }
         else
         {
             WindowStyle = WindowStyle.SingleBorderWindow;
             ResizeMode = ResizeMode.CanResize;
             WindowState = estadoAntes;
-            if (!cinema) { Barra.Visibility = Visibility.Visible; PainelFila.Visibility = aj.FilaAberta ? Visibility.Visible : Visibility.Collapsed; }
+            if (!cinema) Barra.Visibility = Visibility.Visible;
             // saiu pelo F11/Esc do app com o vídeo em tela cheia: avisa a página também
             if (web?.CoreWebView2?.ContainsFullScreenElement == true) _ = web.ExecuteScriptAsync("document.exitFullscreen && document.exitFullscreen()");
         }
@@ -563,16 +419,7 @@ public partial class MainWindow : Window
         BotaoCinema.ToolTip = Textos.Tr("Modo cinema: só o vídeo na janela (Ctrl+Shift+C)");
         BotaoTema.ToolTip = Textos.Tr("Alternar modo claro e escuro");
         BotaoConta.ToolTip = Textos.Tr("Conta e ajustes");
-        BotaoFila.ToolTip = Textos.Tr("Fila (Ctrl+Shift+Q)");
-        BotaoProximo.ToolTip = Textos.Tr("Próximo da fila (Ctrl+Shift+N)");
         BuscaDica.Text = Textos.Tr("Buscar no YouTube");
-        TituloFila.Text = Textos.Tr("Fila");
-        BotaoTocarFila.Content = "\u25B6  " + Textos.Tr("Tocar a fila");
-        BotaoLimpar.Content = Textos.Tr("Limpar");
-        BotaoLimpar.ToolTip = Textos.Tr("Limpar a fila");
-        BotaoAdicionarAtual.Content = "+  " + Textos.Tr("Adicionar o vídeo aberto");
-        RotuloTocando.Text = Textos.Tr("Tocando agora").ToUpperInvariant();
-        FilaVazia.Text = Textos.Tr("A fila está vazia. Passe o mouse num vídeo e clique em \"+ Fila\".");
     }
 
     void Conta_Click(object s, RoutedEventArgs e)
@@ -707,8 +554,6 @@ public partial class MainWindow : Window
         else if (alt && k == Key.Right) Avancar_Click(s, e);
         else if (k == Key.F5 || (ctrl && !shift && k == Key.R)) Recarregar_Click(s, e);
         else if (ctrl && shift && k == Key.C) AlternarCinema();
-        else if (ctrl && shift && k == Key.Q) AlternarFila();
-        else if (ctrl && shift && k == Key.N) Proximo_Click(s, e);
         else if (ctrl && (k == Key.OemPlus || k == Key.Add)) MudarZoom(aj.Zoom + 0.1);
         else if (ctrl && (k == Key.OemMinus || k == Key.Subtract)) MudarZoom(aj.Zoom - 0.1);
         else if (ctrl && (k == Key.D0 || k == Key.NumPad0)) MudarZoom(1);
@@ -720,7 +565,7 @@ public partial class MainWindow : Window
 
     // ---------- modo de teste: só liga com BRISA_DEPURAR=<pasta> no ambiente (como o YT_DEPURAR do Mac) ----------
     // comando.js roda na página e a resposta vai pra resultado.txt; foto (arquivo vazio) vira foto.png;
-    // ir.txt abre o endereço; aba.txt troca de aba; tocar.txt toca o próximo da fila.
+    // ir.txt abre o endereço; aba.txt troca de aba.
     System.Windows.Threading.DispatcherTimer? relogioDepurar;
     void LigarDepuracao()
     {
@@ -733,7 +578,6 @@ public partial class MainWindow : Window
             if (web?.CoreWebView2 == null) return;
             if (Pegar("ir.txt") is { Length: > 1 } ir) web.CoreWebView2.Navigate(ir);
             if (Pegar("aba.txt") is { Length: > 1 } aba) await IrParaAba(aba);
-            if (Pegar("tocar.txt").Length > 0) Proximo_Click(this, new RoutedEventArgs());
             if (Pegar("comando.js") is { Length: > 1 } js)
             {
                 string r;
@@ -754,7 +598,6 @@ public partial class MainWindow : Window
         aj.Maximizada = WindowState == WindowState.Maximized && !telaCheia;
         var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         if (!telaCheia) aj.Janela = new[] { r.Left, r.Top, r.Width, r.Height };
-        aj.Fila = fila.ToList();
         aj.Salvar();
     }
 }

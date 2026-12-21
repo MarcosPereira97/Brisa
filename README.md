@@ -13,7 +13,6 @@ O Brisa abre o YouTube numa janela limpa: a página inicial é o feed das suas i
 | Sistema | macOS 13 (Ventura) ou mais novo, chip Apple e Intel | Windows 10 e 11 |
 | Feito com | Swift, AppKit e WebKit. No macOS 26, a barra usa o Liquid Glass | C#, WPF e WebView2 (o Edge que já vem no Windows) |
 | Autor | [pinhoco](https://github.com/pinhoco/Brisa), o projeto original | [MarcosPereira97](https://github.com/MarcosPereira97/Brisa/tree/windows), um fork |
-| Extra | Pré-carregamento das abas | **Modo fila** |
 
 As duas versões usam os mesmos `web/estilo.css` e `web/tela.js`. Quase tudo o que muda a cara do YouTube vale para os dois sistemas.
 
@@ -39,13 +38,7 @@ Só no Mac:
 - **Pré-carregamento das abas** (opcional): as abas carregam por trás e a troca fica instantânea. Cada aba carregada usa uns 400 a 650 MB de memória, por isso vem desligado.
 - **Foto da sua conta** no botão do canto da barra.
 
-Só no Windows:
-
-- **Modo fila.** Você vai juntando vídeos e eles tocam em sequência:
-  - Passe o mouse em qualquer vídeo (Inscrições, busca, playlists, "A seguir") e clique em **+ Fila**. Clicar de novo (**✓ Na fila**) tira o vídeo da fila.
-  - O painel da direita mostra a fila: **Tocar a fila**, tocar um item (clique duplo ou ▶), subir e descer, arrastar pra reordenar, tirar e limpar. Também dá pra adicionar o vídeo que está aberto.
-  - Quando um vídeo termina e há fila, o próximo começa sozinho. O autoplay do YouTube não entra no meio.
-  - A fila fica salva entre aberturas.
+Pra montar uma fila, use a do próprio YouTube: passe o mouse na capa de um vídeo (ou abra o menu ⋮ dele) e escolha **Adicionar à fila**. A fila aparece ao lado do vídeo, no lugar do "A seguir".
 
 ## Instalar no Mac
 
@@ -101,7 +94,7 @@ cd Brisa
 .\windows\montar.ps1
 ```
 
-O app é montado em `windows\dist\Brisa\Brisa.exe` e aberto. Pra criar um atalho, clique com o botão direito no `Brisa.exe` e escolha **Fixar na barra de tarefas** ou **Fixar em Iniciar**. Os ajustes, a fila e o login ficam em `%LOCALAPPDATA%\Brisa`.
+O app é montado em `windows\dist\Brisa\Brisa.exe` e aberto. Pra criar um atalho, clique com o botão direito no `Brisa.exe` e escolha **Fixar na barra de tarefas** ou **Fixar em Iniciar**. Os ajustes e o login ficam em `%LOCALAPPDATA%\Brisa`.
 
 Se o PowerShell recusar o script, rode uma vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
@@ -116,8 +109,6 @@ Se o PowerShell recusar o script, rode uma vez `Set-ExecutionPolicy -Scope Curre
 | ⌘⇧C | Ctrl+Shift+C | Modo cinema |
 | ⌘+ ⌘− ⌘0 | Ctrl+= Ctrl+- Ctrl+0 | Aumentar, diminuir e voltar o tamanho da interface |
 | ⌃⌘F | F11 | Tela cheia |
-| | Ctrl+Shift+Q | Mostrar ou esconder a fila |
-| | Ctrl+Shift+N | Próximo da fila |
 
 No modo cinema: espaço pausa, ← e → pulam 10 segundos, Esc sai e clique duplo põe em tela cheia.
 
@@ -141,10 +132,9 @@ Mac:
 
 Windows (`windows/`):
 
-- `Brisa/MainWindow.xaml` e `MainWindow.xaml.cs`: a janela, a barra de cima, o menu de ajustes, uma página por aba e o painel da fila.
-- `Brisa/web/fila.js`: o modo fila dentro da página (o botão **+ Fila** e o fim do vídeo).
+- `Brisa/MainWindow.xaml` e `MainWindow.xaml.cs`: a janela, a barra de cima, o menu de ajustes e uma página por aba.
 - `Brisa/Textos.cs`: os textos do app em português, inglês e espanhol.
-- `Brisa/Ajustes.cs`: ajustes e fila, salvos em `%LOCALAPPDATA%\Brisa\ajustes.json`.
+- `Brisa/Ajustes.cs`: os ajustes, salvos em `%LOCALAPPDATA%\Brisa\ajustes.json`.
 - `icone-windows.svg`: o ícone do Windows, um play levado por linhas de brisa. O `.ico` fica em `Brisa/icone.ico`.
 - `montar.ps1`: monta o `Brisa.exe` em `windows\dist\Brisa`.
 
@@ -155,7 +145,7 @@ Pra testar sem mexer na tela:
 - Mac: `open --env YT_DEPURAR=<pasta> /Applications/Brisa.app`
 - Windows: `$env:BRISA_DEPURAR="<pasta>"; .\windows\dist\Brisa\Brisa.exe`
 
-Nessa pasta, um `comando.js` roda na página e a resposta vai pra `resultado.txt`, um arquivo vazio `foto` vira `foto.png` da página, e `ir.txt` abre o endereço escrito nele. No Windows, `aba.txt` troca de aba e um arquivo `tocar.txt` toca o próximo da fila.
+Nessa pasta, um `comando.js` roda na página e a resposta vai pra `resultado.txt`, um arquivo vazio `foto` vira `foto.png` da página, e `ir.txt` abre o endereço escrito nele. No Windows, `aba.txt` troca de aba.
 
 ## Licença
 
@@ -168,4 +158,4 @@ Nessa pasta, um `comando.js` roda na página e a resposta vai pra `resultado.txt
 Brisa (Portuguese for "breeze") is a calm, minimal app for watching YouTube on **Mac** and **Windows**, with a YouTube Music tab. A feed that's truly yours, focused on the channels you subscribed to: it opens on your Subscriptions feed, hides Shorts and gives videos a clean edge-to-edge player. Available in English, Portuguese and Spanish. Your Google login stays on your computer; the app collects nothing. Not affiliated with YouTube or Google. MIT license.
 
 - **Mac** (original project by [pinhoco](https://github.com/pinhoco/Brisa)): native Swift app for macOS 13 or later (Apple Silicon and Intel), with the system's Liquid Glass toolbar on macOS 26. Install it with Homebrew (`brew tap pinhoco/brisa`, `brew trust --cask pinhoco/brisa/brisa`, `brew install --cask brisa`), download the zip from [Releases](https://github.com/pinhoco/Brisa/releases), or build it with `./montar.sh`.
-- **Windows** (this fork): WPF + WebView2 app for Windows 10 and 11, sharing the same page style and rules. It adds a **queue mode**: hover any video, click **+ Queue**, and queued videos play one after another. Build it with the .NET 10 SDK: `git clone -b windows https://github.com/MarcosPereira97/Brisa.git`, then `.\windows\montar.ps1`.
+- **Windows** (this fork): WPF + WebView2 app for Windows 10 and 11, sharing the same page style and rules. YouTube's own "Add to queue" works inside the app. Build it with the .NET 10 SDK: `git clone -b windows https://github.com/MarcosPereira97/Brisa.git`, then `.\windows\montar.ps1`.

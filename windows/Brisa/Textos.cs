@@ -1,4 +1,4 @@
-// Textos do app em cada idioma (a mesma tabela do fonte/Textos.swift, com os textos do Windows e da fila).
+// Textos do app em cada idioma (a mesma tabela do fonte/Textos.swift, com os textos do Windows).
 // A chave é o texto em português; sem tradução, volta o próprio português.
 using System.Globalization;
 
@@ -59,26 +59,9 @@ public static class Textos
         ["Tamanho normal (Ctrl+0)"] = ("Actual Size (Ctrl+0)", "Tamaño real (Ctrl+0)"),
         ["Idioma"] = ("Language", "Idioma"),
         ["Automático (do Windows)"] = ("Automatic (Windows language)", "Automático (idioma de Windows)"),
-        // fila
-        ["Fila"] = ("Queue", "Cola"),
-        ["Fila (Ctrl+Shift+Q)"] = ("Queue (Ctrl+Shift+Q)", "Cola (Ctrl+Shift+Q)"),
-        ["Tocar a fila"] = ("Play queue", "Reproducir la cola"),
-        ["Limpar"] = ("Clear", "Vaciar"),
-        ["Limpar a fila"] = ("Clear the queue", "Vaciar la cola"),
-        ["Adicionar o vídeo aberto"] = ("Add the open video", "Agregar el video abierto"),
-        ["Tocando agora"] = ("Now playing", "Reproduciendo"),
-        ["A fila está vazia. Passe o mouse num vídeo e clique em \"+ Fila\"."] = ("The queue is empty. Hover over a video and click \"+ Queue\".", "La cola está vacía. Pasa el mouse sobre un video y haz clic en \"+ Cola\"."),
-        ["Adicionado à fila ({0})"] = ("Added to queue ({0})", "Agregado a la cola ({0})"),
-        ["Tirado da fila"] = ("Removed from queue", "Quitado de la cola"),
-        ["Já está na fila"] = ("Already in the queue", "Ya está en la cola"),
-        ["Tocar agora"] = ("Play now", "Reproducir ahora"),
-        ["Subir"] = ("Move up", "Subir"),
-        ["Descer"] = ("Move down", "Bajar"),
-        ["Tirar da fila"] = ("Remove from queue", "Quitar de la cola"),
-        ["Próximo da fila (Ctrl+Shift+N)"] = ("Next in queue (Ctrl+Shift+N)", "Siguiente de la cola (Ctrl+Shift+N)"),
     };
 
-    // textos que aparecem dentro da página (modo cinema, "A seguir" e o botão da fila)
+    // textos que aparecem dentro da página (modo cinema e "A seguir")
     public static Dictionary<string, string> DaPagina() => Atual switch
     {
         Idioma.en => new()
@@ -96,12 +79,5 @@ public static class Textos
             ["aSeguir"] = "A seguir", ["sair"] = "Sair do modo cinema (Esc)", ["voltar"] = "Voltar 10 segundos (←)",
             ["tocar"] = "Tocar ou pausar (espaço)", ["avancar"] = "Avançar 10 segundos (→)",
         },
-    };
-
-    public static Dictionary<string, string> DaFila() => Atual switch
-    {
-        Idioma.en => new() { ["adicionar"] = "+ Queue", ["naFila"] = "✓ In queue", ["adicionarDica"] = "Add to queue", ["tirarDica"] = "Remove from queue" },
-        Idioma.es => new() { ["adicionar"] = "+ Cola", ["naFila"] = "✓ En la cola", ["adicionarDica"] = "Agregar a la cola", ["tirarDica"] = "Quitar de la cola" },
-        _ => new() { ["adicionar"] = "+ Fila", ["naFila"] = "✓ Na fila", ["adicionarDica"] = "Adicionar à fila", ["tirarDica"] = "Tirar da fila" },
     };
 }

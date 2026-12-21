@@ -1,16 +1,8 @@
-// Ajustes do app e a fila, salvos em %LOCALAPPDATA%\Brisa\ajustes.json.
+// Ajustes do app, salvos em %LOCALAPPDATA%\Brisa\ajustes.json.
 using System.IO;
 using System.Text.Json;
 
 namespace Brisa;
-
-public sealed class ItemDaFila
-{
-    public string Id { get; set; } = "";
-    public string Titulo { get; set; } = "";
-    public string Canal { get; set; } = "";
-    public string Capa => $"https://i.ytimg.com/vi/{Id}/mqdefault.jpg";
-}
 
 public sealed class Ajustes
 {
@@ -19,8 +11,6 @@ public sealed class Ajustes
     public List<string> AbasOcultas { get; set; } = new();
     public double Zoom { get; set; } = 1;
     public string Idioma { get; set; } = "auto";
-    public bool FilaAberta { get; set; } = true;
-    public List<ItemDaFila> Fila { get; set; } = new();
     public double[]? Janela { get; set; }
     public bool Maximizada { get; set; }
 

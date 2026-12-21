@@ -17,11 +17,10 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
   </ItemGroup>
 
-  <!-- o mesmo estilo e as mesmas regras do app de Mac (pasta web/ da raiz), mais a fila do Windows -->
+  <!-- o mesmo estilo e as mesmas regras do app de Mac (pasta web/ da raiz) -->
   <ItemGroup>
     <None Include="..\..\web\estilo.css" Link="web\estilo.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\web\tela.js" Link="web\tela.js" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="web\fila.js" CopyToOutputDirectory="PreserveNewest" />
     <Resource Include="icone.ico" />
   </ItemGroup>
 
