@@ -207,7 +207,13 @@
 
   // ---------- modo cinema: só o vídeo na janela, com controles no estilo do Apple TV ----------
   // Ligado pelo Swift (botão de TV na barra, ⌘⇧C). A página avisa o Swift pelo canal "tela".
-  const avisar = (msg) => { try { window.webkit.messageHandlers.tela.postMessage(msg); } catch (e) {} };
+  // no Mac a ponte é o WebKit; no Windows (windows/), o WebView2
+  const avisar = (msg) => {
+    try {
+      if (window.webkit && window.webkit.messageHandlers) window.webkit.messageHandlers.tela.postMessage(msg);
+      else if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(msg);
+    } catch (e) {}
+  };
   const player = () => document.getElementById('movie_player');
   let cinema = false, painel = null, sumir = null, relogio = null, arrastando = false;
   // a página do YouTube não aceita montar HTML a partir de texto (Trusted Types), então tudo é criado elemento por elemento

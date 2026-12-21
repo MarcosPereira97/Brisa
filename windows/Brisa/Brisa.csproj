@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Brisa</AssemblyName>
+    <Version>1.0.0</Version>
+    <Product>Brisa</Product>
+    <ApplicationIcon>icone.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>pt-BR;en;es</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+  </ItemGroup>
+
+  <!-- o mesmo estilo e as mesmas regras do app de Mac (pasta web/ da raiz) -->
+  <ItemGroup>
+    <None Include="..\..\web\estilo.css" Link="web\estilo.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\web\tela.js" Link="web\tela.js" CopyToOutputDirectory="PreserveNewest" />
+    <Resource Include="icone.ico" />
+  </ItemGroup>
+
+</Project>

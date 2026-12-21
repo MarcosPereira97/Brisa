@@ -16,3 +16,8 @@ dist/
 credentials*
 secrets*
 *.token
+
+# do Windows (windows/)
+windows/**/bin/
+windows/**/obj/
+windows/dist/
